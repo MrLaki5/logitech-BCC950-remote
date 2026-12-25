@@ -1,0 +1,18 @@
+services:
+  bcc950-remote:
+    build: .
+    image: bcc950-remote
+    restart: unless-stopped
+    ports:
+      - "${BIND:-127.0.0.1}:${PORT:-8000}:8000"
+    environment:
+      DEVICE_GLOB: "/host/dev/v4l/by-id/*BCC950*-video-index0"
+    # The whole of /dev is mounted so the camera is found again after replugging.
+    volumes:
+      - /dev:/host/dev:ro
+    # Limits the container to video devices (major number 81).
+    device_cgroup_rules:
+      - "c 81:* rw"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true

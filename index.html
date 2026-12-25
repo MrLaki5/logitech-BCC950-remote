@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BCC950 control</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<style>
+  :root { color-scheme: light dark; }
+  body, main { display: grid; place-content: center; justify-items: center; gap: 24px; }
+  body {
+    margin: 0; min-height: 100vh; box-sizing: border-box; padding: 24px 0; font-family: system-ui, sans-serif;
+    background: light-dark(#f3f4f6, #15171b); color: light-dark(#1b1e24, #e8eaee);
+  }
+  h1 { margin: 0; font-size: 1.2rem; }
+  .pad {
+    display: grid; gap: 10px; grid-template: repeat(3, 76px) / repeat(3, 76px);
+    grid-template-areas: ". up ." "left . right" ". down .";
+  }
+  .zoom { display: flex; align-items: center; gap: 16px; }
+  .zoom button { width: 76px; height: 60px; }
+  output { min-width: 4ch; text-align: center; font-variant-numeric: tabular-nums; }
+  button {
+    border: 1px solid light-dark(#cdd1d8, #3a3f48); border-radius: 14px; font-size: 1.6rem;
+    background: light-dark(#fff, #23262c); color: inherit; cursor: pointer;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  button.active { background: #2563eb; border-color: #2563eb; color: #fff; }
+  button:focus-visible { outline: 3px solid #60a5fa; outline-offset: 2px; }
+  #message { margin: 0; min-height: 1.4em; font-size: .9rem; }
+  #message.error { color: light-dark(#b91c1c, #fca5a5); }
+  #popout, #preview-toggle { padding: 8px 16px; border-radius: 10px; font-size: .9rem; }
+  button:disabled { opacity: .5; cursor: default; }
+  #preview {
+    width: min(420px, 100vw - 20px); aspect-ratio: 16 / 9; border-radius: 12px; background: #000;
+    transform: scaleX(-1);
+  }
+  #preview[hidden] { display: none; }
+  @media (max-width: 300px) {
+    body { padding: 0; }
+    main { gap: 14px; }
+    .pad { gap: 8px; grid-template-rows: repeat(3, 60px); grid-template-columns: repeat(3, 60px); }
+    .zoom button { width: 60px; height: 50px; }
+    #message { text-align: center; }
+    #message:not(.error) { display: none; }
+  }
+</style>
+</head>
+<body>
+<h1>BCC950 control</h1>
+
+<main>
+<video id="preview" autoplay muted playsinline hidden></video>
+<button id="preview-toggle">Show preview</button>
+
+<!-- Left/right are mirrored on purpose, to match the mirrored preview and call self-views. -->
+<div class="pad">
+  <button data-action="move/up" data-key="ArrowUp" aria-label="Up" style="grid-area: up">▲</button>
+  <button data-action="move/right" data-key="ArrowLeft" aria-label="Left" style="grid-area: left">◀</button>
+  <button data-action="move/left" data-key="ArrowRight" aria-label="Right" style="grid-area: right">▶</button>
+  <button data-action="move/down" data-key="ArrowDown" aria-label="Down" style="grid-area: down">▼</button>
+</div>
+
+<div class="zoom">
+  <button data-action="zoom/out" data-key="-" aria-label="Zoom out">−</button>
+  <output id="zoom">–</output>
+  <button data-action="zoom/in" data-key="+" aria-label="Zoom in">+</button>
+</div>
+
+<p id="message"></p>
+</main>
+
+<button id="popout" hidden>Pop out</button>
+
+<script>
+const HINT = "Hold a button, or use the arrow keys and + / −";
+const REPEAT_MS = 40;
+const message = document.getElementById("message");
+const zoomLabel = document.getElementById("zoom");
+const remote = document.querySelector("main");
+const popout = document.getElementById("popout");
+const preview = document.getElementById("preview");
+const previewToggle = document.getElementById("preview-toggle");
+const buttons = [...document.querySelectorAll("[data-action]")];
+let popup = null;
+let held = null;
+let running = false;
+
+function showError(text) {
+  message.textContent = text;
+  message.className = "error";
+}
+
+async function call(path, method = "POST") {
+  try {
+    const response = await fetch(`/api/${path}`, { method });
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.detail);
+    if (body.zoom) zoomLabel.textContent = `${(body.zoom / 100).toFixed(1)}×`;
+    message.textContent = HINT;
+    message.className = "";
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+// Chrome throttles timers in background tabs, so the popup's own timer has to drive repeats.
+function pause() {
+  return new Promise(resolve => {
+    for (const view of [window, popup]) view?.setTimeout(resolve, REPEAT_MS);
+  });
+}
+
+// One request at a time, so a stop can never overtake a move.
+async function run() {
+  if (running) return;
+  running = true;
+  while (held) {
+    const { action } = held.dataset;
+    do {
+      await call(action);
+      await pause();
+    } while (held?.dataset.action === action);
+    if (action.startsWith("move/")) await call("stop");
+  }
+  running = false;
+}
+
+function press(button) {
+  release();
+  held = button;
+  button.classList.add("active");
+  run();
+}
+
+function release() {
+  held?.classList.remove("active");
+  held = null;
+}
+
+for (const button of buttons) {
+  button.addEventListener("pointerdown", event => {
+    if (event.button !== 0) return;
+    button.setPointerCapture(event.pointerId);
+    press(button);
+  });
+  button.addEventListener("lostpointercapture", release);
+  button.addEventListener("contextmenu", event => event.preventDefault());
+}
+
+function buttonForKey(event) {
+  if ([" ", "Enter"].includes(event.key)) return event.target.closest("[data-action]");
+  const key = event.key === "=" ? "+" : event.key;
+  return buttons.find(button => button.dataset.key === key);
+}
+
+function listenForKeys(view) {
+  view.addEventListener("keydown", event => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const button = buttonForKey(event);
+    if (!button) return;
+    event.preventDefault();
+    if (!event.repeat) press(button);
+  });
+  view.addEventListener("keyup", release);
+  view.addEventListener("blur", release);
+}
+
+const PREVIEW_ERRORS = {
+  NotReadableError: "Camera is in use by another program",
+  NotAllowedError: "Camera access is blocked, allow it in the browser's site settings",
+  NotFoundError: "BCC950 not found, is it plugged in?",
+};
+
+async function findCamera() {
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  return devices.find(device => device.kind === "videoinput" && device.label.includes("BCC950"));
+}
+
+function stopStream(stream) {
+  stream?.getTracks().forEach(track => track.stop());
+}
+
+async function openCamera() {
+  if (!navigator.mediaDevices) throw new Error("Preview only works on localhost or HTTPS");
+  let camera = await findCamera();
+  if (!camera) {
+    // Device names stay hidden until camera access has been granted once.
+    stopStream(await navigator.mediaDevices.getUserMedia({ video: true }));
+    camera = await findCamera();
+  }
+  if (!camera) throw new DOMException("", "NotFoundError");
+  return navigator.mediaDevices.getUserMedia({
+    video: { deviceId: { exact: camera.deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } },
+  });
+}
+
+function popupSize() {
+  return preview.srcObject ? { width: 300, height: 535 } : { width: 240, height: 360 };
+}
+
+function setPreview(stream) {
+  const before = popupSize();
+  preview.srcObject = stream;
+  preview.hidden = !stream;
+  previewToggle.textContent = stream ? "Hide preview" : "Show preview";
+  const after = popupSize();
+  try {
+    popup?.resizeBy(after.width - before.width, after.height - before.height);
+  } catch {
+    // Chrome only allows resizing right after a click; the popup still works at its old size.
+  }
+}
+
+async function startPreview() {
+  previewToggle.disabled = true;
+  try {
+    const stream = await openCamera();
+    stream.getVideoTracks()[0].addEventListener("ended", () => {
+      setPreview(null);
+      showError("Preview stopped, the camera was disconnected");
+    });
+    setPreview(stream);
+  } catch (error) {
+    showError(PREVIEW_ERRORS[error.name] ?? error.message);
+  } finally {
+    previewToggle.disabled = false;
+  }
+}
+
+function stopPreview() {
+  stopStream(preview.srcObject);
+  setPreview(null);
+}
+
+previewToggle.addEventListener("click", () => preview.srcObject ? stopPreview() : startPreview());
+
+// Moving a video between documents pauses it.
+function resumePreview() {
+  if (preview.srcObject) preview.play();
+}
+
+async function openPopup() {
+  popup = await documentPictureInPicture.requestWindow(popupSize());
+  popup.document.title = document.title;
+  popup.document.head.append(document.querySelector("style").cloneNode(true));
+  popup.document.body.append(remote);
+  resumePreview();
+  popout.textContent = "Bring back";
+  listenForKeys(popup);
+  popup.addEventListener("pagehide", () => {
+    release();
+    popup = null;
+    popout.before(remote);
+    resumePreview();
+    popout.textContent = "Pop out";
+  });
+}
+
+// Needs a Chromium browser on localhost or HTTPS.
+popout.hidden = !("documentPictureInPicture" in window);
+popout.addEventListener("click", () => popup ? popup.close() : openPopup());
+
+listenForKeys(window);
+call("status", "GET");
+</script>
+</body>
+</html>

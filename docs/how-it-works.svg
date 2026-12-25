@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 330" font-family="system-ui, sans-serif" role="img" aria-label="The browser sends control requests to the server, which drives the camera. Preview video goes from the camera straight to the browser.">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2563eb"/></marker><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#0f8a5f"/></marker></defs>
+<rect width="1000" height="330" rx="16" fill="#f3f5f9"/>
+<g fill="#fff" stroke="#c3cad6" stroke-width="1.5"><rect x="40" y="60" width="220" height="110" rx="14"/><rect x="390" y="60" width="220" height="110" rx="14"/><rect x="740" y="60" width="220" height="110" rx="14"/></g>
+<g text-anchor="middle" fill="#1b1e24"><g font-size="21" font-weight="600"><text x="150" y="110">Browser</text><text x="500" y="110">Server</text><text x="850" y="110">BCC950</text></g>
+<g font-size="15" fill="#5b6472"><text x="150" y="138">page and popup</text><text x="500" y="138">FastAPI, in Docker</text><text x="850" y="138">motor and lens</text></g></g>
+<g stroke="#2563eb" stroke-width="2.5" fill="none"><path d="M260 115H386" marker-end="url(#a)"/><path d="M610 115H736" marker-end="url(#a)"/></g>
+<g font-size="14" text-anchor="middle" fill="#2563eb"><text x="323" y="102">move, zoom</text><text x="673" y="102">V4L2 control</text></g>
+<path d="M850 170V240Q850 256 834 256H166Q150 256 150 240V174" stroke="#0f8a5f" stroke-width="2.5" stroke-dasharray="7 6" fill="none" marker-end="url(#b)"/>
+<text x="500" y="284" font-size="15" text-anchor="middle" fill="#0f8a5f">preview video, only while turned on</text>
+</svg>
