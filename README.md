@@ -94,6 +94,18 @@ python3 -m venv .venv
 
 Add `--port 8080` to change the port, or `--host 0.0.0.0` to allow other devices.
 
+## Release a new version
+
+Tag a commit on `main` and push the tag:
+
+```bash
+git checkout main && git pull
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+GitHub Actions then builds the image and publishes it as `ghcr.io/mrlaki5/logitech-bcc950-remote`, tagged `1.0.0`, `1.0` and `latest`. Tags on commits outside `main` are not published.
+
 ## Problems
 
 | Problem | Fix |
