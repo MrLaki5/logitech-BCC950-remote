@@ -7,12 +7,36 @@ Turn, tilt and zoom a Logitech BCC950 ConferenceCam from your browser.
 ## What you need
 
 - A Linux PC with the BCC950 plugged in over USB
-- Docker Engine with Docker Compose (Docker Desktop runs in a virtual machine and can't reach the camera)
+- Docker Engine (Docker Desktop runs in a virtual machine and can't reach the camera)
 - Chrome or Edge, if you want the pop-out window
 
-## Run it
+## Quick start
 
-From this folder:
+Run the published image, no download of this repo needed:
+
+```bash
+docker run -d --name bcc950-remote --restart unless-stopped \
+  -p 127.0.0.1:8000:8000 \
+  -v /dev:/host/dev:ro \
+  --device-cgroup-rule 'c 81:* rw' \
+  -e 'DEVICE_GLOB=/host/dev/v4l/by-id/*BCC950*-video-index0' \
+  --cap-drop ALL --security-opt no-new-privileges --read-only \
+  ghcr.io/mrlaki5/logitech-bcc950-remote:latest
+```
+
+Open <http://127.0.0.1:8000>. The `-v` and `--device-cgroup-rule` options let the container find the camera while keeping it limited to video devices.
+
+To stop and remove it:
+
+```bash
+docker rm -f bcc950-remote
+```
+
+To update, remove it, run `docker pull ghcr.io/mrlaki5/logitech-bcc950-remote:latest`, and start it again.
+
+## Run it from source
+
+This needs Docker Compose. From a copy of this repo:
 
 ```bash
 docker compose up -d
@@ -48,7 +72,7 @@ Only one program can show the camera's picture at a time. If another program has
 
 ## Settings
 
-The defaults work without any setup. To change them, copy the example file and edit `.env`:
+These apply when you run with Docker Compose. The defaults work without any setup. To change them, copy the example file and edit `.env`:
 
 ```bash
 cp .env.example .env
@@ -115,4 +139,4 @@ GitHub Actions then builds the image and publishes it as `ghcr.io/mrlaki5/logite
 | "Camera access is blocked" | Allow the camera in the browser's site settings for this page. |
 | No **Pop out** button | Use Chrome or Edge, and open the page at `127.0.0.1` or `localhost`. |
 
-For anything else, check the logs with `docker compose logs`.
+For anything else, check the logs with `docker logs bcc950-remote`, or `docker compose logs` if you run it from source.
